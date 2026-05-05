@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login</title>
+    <style>
+      :root {
+        --fk-blue: #2874f0;
+        --amz-orange: #ff9900;
+        --bg: #f1f3f6;
+        --text: #212121;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+      }
+
+      header {
+        background: var(--fk-blue);
+        padding: 12px 10%;
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        color: white;
+      }
+      .nav-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .search-bar {
+        width: 50%;
+        padding: 8px;
+        border-radius: 2px;
+        border: none;
+      }
+      .cart-btn {
+        background: white;
+        color: var(--fk-blue);
+        padding: 8px 15px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: bold;
+        border: none;
+      }
+
+      .main-container {
+        max-width: 1300px;
+        margin: 20px auto;
+        padding: 0 15px;
+        display: flex;
+        gap: 20px;
+      }
+
+      .sidebar {
+        width: 250px;
+        background: white;
+        padding: 15px;
+        border-radius: 4px;
+        height: fit-content;
+      }
+
+      .product-grid {
+        flex-grow: 1;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 12px;
+      }
+
+      .product-card {
+        background: white;
+        padding: 15px;
+        border-radius: 4px;
+        border: 1px solid #e0e0e0;
+        transition: 0.2s;
+        position: relative;
+      }
+      .product-card:hover {
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      }
+      .product-card img {
+        width: 100%;
+        height: 180px;
+        object-fit: contain;
+      }
+      .product-title {
+        font-size: 14px;
+        margin: 10px 0;
+        height: 35px;
+        overflow: hidden;
+        font-weight: 500;
+      }
+      .product-price {
+        font-size: 18px;
+        font-weight: bold;
+      }
+      .add-btn {
+        width: 100%;
+        background: var(--amz-orange);
+        border: none;
+        padding: 8px;
+        border-radius: 2px;
+        font-weight: bold;
+        cursor: pointer;
+        margin-top: 10px;
+      }
+      #cart-modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 350px;
+        height: 100%;
+        background: white;
+        box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
+        z-index: 200;
+        padding: 20px;
+        flex-direction: column;
+      }
+      .cart-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #eee;
+        padding: 10px 0;
+        font-size: 13px;
+      }
+      .remove-btn {
+        color: red;
+        cursor: pointer;
+        font-size: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="nav-container">
+        <h2 style="margin: 0">E-cart</h2>
+        <input
+          type="text"
+          class="search-bar"
+          placeholder="Search for products, brands and more"
+        />
+        <button class="cart-btn" onclick="toggleCart()">
+          🛒 Cart (<span id="cart-count">0</span>)
+        </button>
+      </div>
+    </header>
+
+    <div class="main-container">
+      <div class="sidebar">
+        <h3>Filters</h3>
+
+        <p>Categories</p>
+        <label><input type="checkbox" checked /> Electronics</label><br />
+        <label><input type="checkbox" checked /> Fashion</label><br />
+        <label><input type="checkbox" checked /> Home Decor</label>
+      </div>
+
+      <div id="productList" class="product-grid"></div>
+    </div>
+
+    <div id="cart-modal">
+      <div style="display: flex; justify-content: space-between">
+        <h3>Shopping Cart</h3>
+        <button onclick="toggleCart()">Close</button>
+      </div>
+      <hr />
+      <div id="cart-list" style="flex-grow: 1; overflow-y: auto"></div>
+      <div style="padding: 20px 0">
+        <input
+          type="text"
+          id="couponCode"
+          placeholder="Enter Coupon (SAVE20)"
+          style="width: 100%; padding: 5px; margin-bottom: 5px"
+        />
+        <button onclick="applyCoupon()" style="width: 100%; cursor: pointer">
+          Apply Coupon
+        </button>
+        <h4>Total: ₹<span id="cart-total">0</span></h4>
+        <button
+          class="add-btn"
+          style="background: #fb641b; color: white"
+          onclick="processSale()"
+        >
+          CHECKOUT
+        </button>
+      </div>
+    </div>
+
+    <script>
+      let cart = [];
+      let discount = 0;
+      const products = [
+        {
+          id: 1,
+          name: "Apple iPhone 15 Pro Max (Titanium)",
+          price: 148900,
+          category: "iphone,smartphone",
+          img: "https://512pixels.net/wp-content/uploads/2023/12/iphone-15-pro-max-natural.jpg",
+        },
+        {
+          id: 2,
+          name: "Samsung Galaxy S24 Ultra 5G",
+          price: 129999,
+          category: "samsung,galaxy,phone",
+          img: "https://images.unsplash.com/photo-1603891128711-11b4b03bb138?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 3,
+          name: "Sony WH-1000XM5 Headphones",
+          price: 29900,
+          category: "headphones,sony",
+          img: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 4,
+          name: "MacBook Air M3",
+          price: 114900,
+          category: "laptop,macbook",
+          img: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 5,
+          name: "Dell XPS 13 Laptop",
+          price: 156000,
+          category: "laptop,dell",
+          img: "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 6,
+          name: "Logitech MX Master Mouse",
+          price: 9495,
+          category: "mouse,computer",
+          img: "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 7,
+          name: "GoPro Hero 12 Camera",
+          price: 38000,
+          category: "camera,gopro",
+          img: "https://images.unsplash.com/photo-1502920917128-1aa500764cbd?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 8,
+          name: "Kindle Paperwhite",
+          price: 13999,
+          category: "kindle,ebook",
+          img: "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 9,
+          name: "Apple Watch Series 9",
+          price: 41900,
+          category: "smartwatch,applewatch",
+          img: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 10,
+          name: "JBL Flip Speaker",
+          price: 9999,
+          category: "speaker,jbl",
+          img: "https://images.unsplash.com/photo-1589254065878-42c9da997008?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 11,
+          name: "Canon EOS Camera",
+          price: 215000,
+          category: "camera,dslr",
+          img: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 12,
+          name: "Samsung Curved Monitor",
+          price: 24500,
+          category: "monitor,computer",
+          img: "https://images.unsplash.com/photo-1527443154391-507e9dc6c5cc?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 13,
+          name: "Dyson Vacuum Cleaner",
+          price: 65900,
+          category: "vacuum,dyson",
+          img: "https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 14,
+          name: "Philips Smart Bulb",
+          price: 8500,
+          category: "light,smart",
+          img: "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 15,
+          name: "Nintendo Switch OLED",
+          price: 32000,
+          category: "gaming,nintendo",
+          img: "https://images.unsplash.com/photo-1606813907291-d86efa9b94db?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 16,
+          name: "Razer Gaming Mouse",
+          price: 14000,
+          category: "mouse,gaming",
+          img: "https://images.unsplash.com/photo-1527814050087-3793815479db?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 17,
+          name: "Bose Headphones",
+          price: 35900,
+          category: "headphones,bose",
+          img: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 18,
+          name: "Asus ROG Gaming Laptop",
+          price: 145000,
+          category: "laptop,gaming",
+          img: "https://images.unsplash.com/photo-1605134513573-384dcfbbebf1?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 19,
+          name: "External SSD 2TB",
+          price: 12500,
+          category: "ssd,storage",
+          img: "https://images.unsplash.com/photo-1591488320449-011701bb6704?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 20,
+          name: "Google Pixel 8 Pro",
+          price: 106000,
+          category: "pixel,phone",
+          img: "https://images.unsplash.com/photo-1603891128711-11b4b03bb138?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 21,
+          name: "Marshall Speaker",
+          price: 14999,
+          category: "speaker,marshall",
+          img: "https://images.unsplash.com/photo-1589254065878-42c9da997008?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 22,
+          name: "LG OLED TV",
+          price: 135000,
+          category: "tv,oled",
+          img: "https://images.unsplash.com/photo-1593784991095-a205069470b6?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 23,
+          name: "SteelSeries Headset",
+          price: 32000,
+          category: "headset,gaming",
+          img: "https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 24,
+          name: "Mechanical Keyboard",
+          price: 8500,
+          category: "keyboard",
+          img: "https://images.unsplash.com/photo-1618384887929-16ec33fab9ef?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 25,
+          name: "Fitbit Tracker",
+          price: 14999,
+          category: "fitbit,watch",
+          img: "https://images.unsplash.com/photo-1557935728-e6d1eaabe558?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 26,
+          name: "DJI Drone",
+          price: 95000,
+          category: "drone",
+          img: "https://images.unsplash.com/photo-1508610048659-a06b669e3321?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 27,
+          name: "Surface Pro",
+          price: 98000,
+          category: "tablet,windows",
+          img: "https://images.unsplash.com/photo-1587614382346-4ec70e388b28?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 28,
+          name: "HyperX Microphone",
+          price: 15000,
+          category: "microphone",
+          img: "https://images.unsplash.com/photo-1590608897129-79da98d15969?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 29,
+          name: "Instant Pot Cooker",
+          price: 9500,
+          category: "cooker",
+          img: "https://images.unsplash.com/photo-1606787366850-de6330128bfc?auto=format&fit=crop&w=400",
+        },
+        {
+          id: 30,
+          name: "Anker Power Bank",
+          price: 12000,
+          category: "powerbank,charger",
+          img: "https://images.unsplash.com/photo-1609081219090-a6d81d3085bf?auto=format&fit=crop&w=400",
+        },
+      ];
+      function loadProducts() {
+        const grid = document.getElementById("productList");
+        grid.innerHTML = "";
+
+        products.forEach((p) => {
+          let imageURL = "";
+
+          switch (p.id) {
+            // 📱 PHONES
+            case 1:
+              imageURL =
+                "https://512pixels.net/wp-content/uploads/2023/12/iphone-15-pro-max-natural.jpg";
+              break; // iPhone
+            case 2:
+              imageURL =
+                "https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=400";
+              break; // Samsung S24 FIXED
+            case 20:
+              imageURL =
+                "data:image/webp;base64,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";
+              break; // Pixel
+
+            // 🎧 AUDIO / HEADPHONES
+            case 3:
+              imageURL =
+                "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400";
+              break; // Sony headphones FIXED
+            case 17:
+              imageURL =
+                "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400";
+              break;
+            case 23:
+              imageURL =
+                "https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?w=400";
+              break;
+
+            // 💻 LAPTOPS
+            case 4:
+              imageURL =
+                "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=400";
+              break;
+            case 5:
+              imageURL =
+                "https://images.unsplash.com/photo-1518770660439-4636190af475?w=400";
+              break;
+            case 18:
+              imageURL =
+                "data:image/webp;base64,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";
+              break; // FIXED ROG
+
+            // 🖱️ ACCESSORIES
+            case 6:
+              imageURL =
+                "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=400";
+              break;
+            case 16:
+              imageURL =
+                "https://images.unsplash.com/photo-1527814050087-3793815479db?w=400";
+              break;
+            case 24:
+              imageURL =
+                "https://images.unsplash.com/photo-1618384887929-16ec33fab9ef?w=400";
+              break;
+
+            // 📷 CAMERAS / DRONES
+            case 7:
+              imageURL =
+                "https://images.unsplash.com/photo-1502920917128-1aa500764cbd?w=400";
+              break; // FIXED GoPro
+            case 11:
+              imageURL =
+                "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400";
+              break;
+            case 26:
+              imageURL =
+                "https://images.unsplash.com/photo-1508610048659-a06b669e3321?w=400";
+              break;
+
+            // 📚 E-READERS / TABLETS
+            case 8:
+              imageURL =
+                "https://images.unsplash.com/photo-1512820790803-83ca734da794?w=400";
+              break; // FIXED Kindle
+            case 27:
+              imageURL =
+                "https://images.unsplash.com/photo-1587614382346-4ec70e388b28?w=400";
+              break;
+
+            // ⌚ WEARABLES
+            case 9:
+              imageURL =
+                "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400";
+              break;
+            case 25:
+              imageURL =
+                "https://images.unsplash.com/photo-1557935728-e6d1eaabe558?w=400";
+              break;
+
+            // 🔊 SPEAKERS
+            case 10:
+              imageURL =
+                "https://images.unsplash.com/photo-1589254065878-42c9da997008?w=400";
+              break; // FIXED JBL
+            case 21:
+              imageURL =
+                "https://images.unsplash.com/photo-1589254065878-42c9da997008?w=400";
+              break;
+
+            // 📺 TV / MONITOR
+            case 12:
+              imageURL =
+                "https://images.unsplash.com/photo-1527443154391-507e9dc6c5cc?w=400";
+              break;
+            case 22:
+              imageURL =
+                "https://images.unsplash.com/photo-1593784991095-a205069470b6?w=400";
+              break;
+
+            // 🧹 HOME / APPLIANCES
+            case 13:
+              imageURL =
+                "https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=400";
+              break;
+            case 14:
+              imageURL =
+                "https://images.unsplash.com/photo-1558002038-1055907df827?w=400";
+              break;
+            case 29:
+              imageURL =
+                "https://encrypted-tbn3.gstatic.com/shopping?q=tbn:ANd9GcS06Q3tnb5dS6-fo3lTfsUEogcArIi7CLQDEn1f2Z2jvZHUovsnNL1AW0jyGHyUWXc2WzLsS-UCB2V6ySCZ8wEEPzFh0TdAAwphmDOcDfuSn40pvKRJkqFZtGW6uQn8I7zOWk80as0&usqp=CAc";
+              break; // FIXED Instant Pot
+
+            // 🎮 GAMING
+            case 15:
+              imageURL =
+                "https://images.unsplash.com/photo-1606813907291-d86efa9b94db?w=400";
+              break;
+            case 19:
+              imageURL =
+                "https://images.unsplash.com/photo-1591488320449-011701bb6704?w=400";
+              break;
+
+            // 🎤 STREAMING / AUDIO
+            case 28:
+              imageURL =
+                "https://images.unsplash.com/photo-1590608897129-79da98d15969?w=400";
+              break; // FIXED Mic
+
+            // 🔋 POWER / STORAGE
+            case 30:
+              imageURL =
+                "https://images.unsplash.com/photo-1609081219090-a6d81d3085bf?w=400";
+              break; // FIXED Power Bank
+          }
+          grid.innerHTML += `
+            <div class="product-card">
+                <img src="${imageURL}" alt="${p.name}">
+                <div class="product-title">${p.name}</div>
+                <div class="product-price">₹${p.price.toLocaleString()}</div>
+                <button class="add-btn" onclick="addToCart(${p.id})">Add to Cart</button>
+            </div>
+        `;
+        });
+      }
+      function addToCart(id) {
+        const item = products.find((p) => p.id === id);
+        cart.push(item);
+        updateCart();
+      }
+
+      function toggleCart() {
+        const modal = document.getElementById("cart-modal");
+        modal.style.display = modal.style.display === "flex" ? "none" : "flex";
+      }
+
+      function updateCart() {
+        const list = document.getElementById("cart-list");
+        const count = document.getElementById("cart-count");
+        const totalDisp = document.getElementById("cart-total");
+
+        list.innerHTML = "";
+        let total = 0;
+
+        cart.forEach((item, index) => {
+          total += item.price;
+          list.innerHTML += `
+                <div class="cart-item">
+                    <span>${item.name}</span>
+                    <div>
+                        <b>₹${item.price}</b>
+                        <span class="remove-btn" onclick="removeFromCart(${index})"> [Remove]</span>
+                    </div>
+                </div>
+            `;
+        });
+
+        const finalTotal = total - total * discount;
+        count.innerText = cart.length;
+        totalDisp.innerText = finalTotal.toLocaleString();
+      }
+
+      function removeFromCart(index) {
+        cart.splice(index, 1);
+        updateCart();
+      }
+
+      function applyCoupon() {
+        const val = document.getElementById("couponCode").value;
+        if (val === "SAVE20") {
+          discount = 0.2;
+          alert("20% Discount Applied!");
+          updateCart();
+        } else {
+          alert("Invalid Coupon");
+        }
+      }
+
+      function processSale() {
+        if (cart.length === 0) return alert("Cart is empty");
+        alert("Success! Thank you for buying from NexCart.");
+        cart = [];
+        updateCart();
+        toggleCart();
+      }
+
+      loadProducts();
+    </script>
+  </body>
+</html>
